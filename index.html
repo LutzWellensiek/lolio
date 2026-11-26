@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<title>Lolio · Wissenschaftlicher Rechner</title>
+<script defer src="./math.js"></script>
+<script defer src="./engine.js"></script>
+<script defer src="./modes.js"></script>
+<script defer src="./app.js"></script>
+</head>
+<body>
+<main class="calculator" aria-label="Wissenschaftlicher Taschenrechner">
+  <header class="brand">
+    <h1>Lolio</h1>
+    <button id="help" class="utility" aria-label="Bedienhilfe">?</button>
+  </header>
+  <section class="screen" aria-label="Anzeige">
+    <div class="status"><span id="mode-name">Berechnungen</span><span id="flags"></span><span id="angle">DEG</span></div>
+    <div class="display" id="display">
+      <input id="entry" hidden readonly inputmode="none" type="text" maxlength="500" aria-hidden="true">
+      <div id="entry-line" aria-label="Rechenausdruck"></div>
+      <div id="preview" aria-hidden="true"></div>
+      <output id="result" aria-live="polite">0</output>
+    </div>
+  </section>
+  <section class="keys" aria-label="Rechnertasten">
+    <div class="controls" id="controls">
+      <button class="key control" id="shift" data-key="SHIFT" aria-pressed="false"><strong>SHIFT</strong></button>
+      <button class="key control" id="alpha" data-key="ALPHA" aria-pressed="false"><strong>ALPHA</strong></button>
+      <button class="key control" data-key="MENU"><small><span class="shift">SETUP</span></small><strong>MENÜ</strong></button>
+      <button class="key control" data-key="ON"><strong>ON</strong></button>
+      <div class="dpad" id="nav-keys" aria-label="Steuerkreuz"></div>
+    </div>
+    <div id="function-keys" class="functions"></div>
+    <div id="number-keys" class="numbers"></div>
+  </section>
+</main>
+<dialog id="panel"><div class="panel-top"><h2 id="panel-title"></h2><form method="dialog"><button class="close" aria-label="Schließen">×</button></form></div><div id="panel-body"></div></dialog>
+</body>
+</html>
