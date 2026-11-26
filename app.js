@@ -34,7 +34,7 @@ const numbers=[
   ["7","7","CONST"],["8","8","CONV"],["9","9","RESET"],["DEL","DEL","UNDO"],["AC","AC","OFF"],
   ["4"],["5"],["6"],["×","×","nPr","GCD"],["÷","÷","nCr","LCM"],
   ["1"],["2"],["3"],["+","+","Pol","Int"],["−","−","Rec","⌊x⌋"],
-  ["0","0","Rnd","RndFix"],["decimal",",","Ran#","RanInt",","],["sci","×10ˣ","π","e","×10^(□)"],["Ans","Ans","%"],["=","=","≈"]
+  ["0","0","Rnd","RndFix"],["decimal",",","Ran#","RanInt",","],["sci","×10ˣ","π","e","·10^(□)"],["Ans","Ans","%"],["=","=","≈"]
 ];
 const names={frac:"Bruch",sqrt:"Quadratwurzel",square:"Quadrat",power:"Potenz",integral:"Integral",inverse:"Kehrwert",decimal:"Dezimalkomma",sci:"Zehnerpotenz","◀":"Cursor links","▶":"Cursor rechts","▲":"Nach oben oder vorherige Eingabe","▼":"Nach unten oder nächste Eingabe",equation:"Gleichheitszeichen eingeben",HIST:"Verlauf"};
 const keys=new Map();
@@ -106,6 +106,9 @@ function edit(raw,{continuation=false,wrap=false}={}){
   previousEntry=entry.value;
   const selected=entry.value.slice(start,end);
   let template=raw;
+  if(raw==="·10^(□)"&&(selected===square||start===0||/[+(×÷·;^=−-]$/.test(entry.value.slice(0,start)))){
+    template="1"+raw;
+  }
   if(raw==="^(□)"&&(selected===square||start===0||/[+(×÷;^=−-]$/.test(entry.value.slice(0,start)))){
     template="□"+raw;
   }
@@ -545,6 +548,19 @@ function action(key){
   }
   if(pressed==="alpha"&&(alphaInput[key]||info?.alpha)){edit(alphaInput[key]||info.alpha);return;}
   if(key==="square"){edit("^2",{continuation:true});return;}
+  // The dedicated scientific-notation key takes a signed integer exponent.
+  // Continue outside its field on the next binary operator, not on a digit.
+  if(info&&["+","−","×","÷",")"].includes(key)&&!evaluated){
+    const a=entry.selectionStart,b=entry.selectionEnd;
+    const sci=templatesAt(LolioNotation.templates(entry.value),a)
+      .find(({node})=>node.kind==="power"&&entry.value.slice(node.start-3,node.start)==="·10");
+    if(sci){
+      const {node,index}=sci;
+      const field=node.fields[index];
+      const exponent=entry.value.slice(field.start,field.end);
+      if(a===b&&a===field.end&&/^[+−-]?\d+$/.test(exponent))caret(node.end);
+    }
+  }
   if(info)edit(info.insert,{continuation:["×","÷","+","−","power","inverse","sci"].includes(key),wrap:key==="frac"});
 }
 document.querySelectorAll("[data-key]").forEach(button=>{

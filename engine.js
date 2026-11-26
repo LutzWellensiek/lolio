@@ -21,7 +21,38 @@ globalThis.Folio = (() => {
 
   const allowed = new Set("sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh sqrt cbrt nthRoot log10 log ln exp abs floor trunc round ceil sign factorial combinations permutations gcd lcm mod re im conj arg det inv transpose dot cross norm mean median std variance sum min max der integ sigma prod rand randInt dms nInt pol rec rem".split(" "));
   function normalize(source) {
-    return source.trim().replace(/π/g,"pi").replace(/[−–]/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/√\s*\(/g,"sqrt(").replace(/²/g,"^2").replace(/³/g,"^3").replace(/(?<=\d),(?=\d)/g,".").replace(/;/g,",").replace(/(\d)\.(?![0-9])/g,"$1.0").replace(/(\d|\))\s*%/g,"$1/100");
+    const expr = source.trim().replace(/π/g,"pi").replace(/[−–]/g,"-").replace(/[×·]/g,"*").replace(/÷/g,"/").replace(/√\s*\(/g,"sqrt(").replace(/²/g,"^2").replace(/³/g,"^3").replace(/(?<=\d),(?=\d)/g,".").replace(/;/g,",").replace(/(\d)\.(?![0-9])/g,"$1.0");
+    return groupPercentOperands(expr);
+  }
+  // Convert a postfix percentage without changing the surrounding arithmetic.
+  function groupPercentOperands(expr) {
+    let pos = 0;
+    while ((pos = expr.indexOf("%", pos)) !== -1) {
+      if (/^\s*[.\d]/.test(expr.slice(pos + 1))) throw Error("Nach % fehlt ein Rechenzeichen.");
+      const end = expr.slice(0, pos).trimEnd().length;
+      const before = expr.slice(0, end);
+      let start = end;
+      if (before.endsWith(")")) {
+        let depth = 1;
+        start = end - 1;
+        while (start > 0 && depth) {
+          const ch = before[--start];
+          if (ch === ")") depth++;
+          if (ch === "(") depth--;
+        }
+        if (depth) throw Error("Ungültiger Prozentausdruck.");
+        const fn = before.slice(0, start).match(/\b([a-z][a-z0-9_]*)\s*$/i);
+        if (fn && allowed.has(fn[1])) start = fn.index;
+      } else {
+        const atom = before.match(/(?:\b[a-z][a-z0-9_]*|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)$/i);
+        if (!atom) throw Error("Ungültiger Prozentausdruck.");
+        start = atom.index;
+      }
+      const percent = "(" + expr.slice(start, end) + "/100)";
+      expr = expr.slice(0, start) + percent + expr.slice(pos + 1);
+      pos = start + percent.length;
+    }
+    return expr;
   }
   function tree(source) {
     if (!source.trim() || source.length > 500) throw Error("Gib einen gültigen Ausdruck ein.");

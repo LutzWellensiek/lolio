@@ -169,7 +169,7 @@ globalThis.LolioNotation=(()=>{
           literal(parent,{"==":"=","!=":"≠","<=":"≤",">=":"≥"}[pair],pos++);
           continue;
         }
-        literal(parent,{"*":"×","-":"−"}[source[pos]]??source[pos],pos);
+        literal(parent,{"*":"×","·":"×","-":"−"}[source[pos]]??source[pos],pos);
       }
       cursor(parent,end);
     }

@@ -1,5 +1,5 @@
 "use strict";
-const cacheName = "folio-static-v4";
+const cacheName = "folio-static-v5";
 const core = [
   "./", "./index.html", "./style.css", "./app.js", "./engine.js", "./modes.js", "./notation.js",
   "./inter.woff2", "./plex-mono.woff2", "./symbols.woff",
