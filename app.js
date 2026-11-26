@@ -1,7 +1,7 @@
-/* global Folio, FolioModes, math */
+/* global Folio, FolioModes, LolioNotation, math */
 "use strict";
 const byId=id=>document.getElementById(id);
-const entry=byId("entry"), entryLine=byId("entry-line"), result=byId("result"), screen=byId("preview");
+const entry=byId("entry"), entryLine=byId("entry-line"), result=byId("result");
 const panel=byId("panel"), panels=byId("panel-body");
 const settings={angle:"DEG",format:"Norm",digits:4};
 let history=[];
@@ -26,7 +26,7 @@ const square="□";
 const navigation=[["◀"],["▶"],["▲"],["▼"]];
 const controls=[["OPTN"],["CALC","CALC","SOLVE","="],["integral","∫","d/dx",":","integ(□;□;□)"],["x","x","Σ","Π"]];
 const functions=[
-  ["frac","▭⁄▭","Gem.","", "(□)/(□)"],["sqrt","√","∛","","sqrt(□)"],["square","x²","x³"],["power","xⁿ","ⁿ√","","^□"],["log","log","10ˣ","","log(□;□)"],["ln","ln","eˣ","","ln(□)"],
+  ["frac","▭⁄▭","Gem.","", "(□)/(□)"],["sqrt","√","∛","","sqrt(□)"],["square","x²","x³"],["power","xⁿ","ⁿ√","","^(□)"],["log","log","10ˣ","","log(□;□)"],["ln","ln","eˣ","","ln(□)"],
   ["neg","(−)","log₁₀","A","-"],["dms","° ′ ″","Fakt.","B","dms(□;□;□)"],["inverse","x⁻¹","x!","C","^(-1)"],["sin","sin","sin⁻¹","D","sin(□)"],["cos","cos","cos⁻¹","E","cos(□)"],["tan","tan","tan⁻¹","F","tan(□)"],
   ["STO","STO","RCL"],["ENG","ENG","ENG−","i"],["(","(","Abs"],[")",")",";","x"],["S⇔D","S⇔D","a b/c","y"],["M+","M+","M−","M"]
 ];
@@ -36,7 +36,7 @@ const numbers=[
   ["1"],["2"],["3"],["+","+","Pol","Int"],["−","−","Rec","⌊x⌋"],
   ["0","0","Rnd","RndFix"],["decimal",",","Ran#","RanInt",","],["sci","×10ˣ","π","e","×10^(□)"],["Ans","Ans","%"],["=","=","≈"]
 ];
-const names={frac:"Bruch",sqrt:"Quadratwurzel",square:"Quadrat",power:"Potenz",integral:"Integral",inverse:"Kehrwert",decimal:"Dezimalkomma",sci:"Zehnerpotenz","◀":"Cursor links","▶":"Cursor rechts","▲":"Vorherige Eingabe","▼":"Nächste Eingabe",equation:"Gleichheitszeichen eingeben",HIST:"Verlauf"};
+const names={frac:"Bruch",sqrt:"Quadratwurzel",square:"Quadrat",power:"Potenz",integral:"Integral",inverse:"Kehrwert",decimal:"Dezimalkomma",sci:"Zehnerpotenz","◀":"Cursor links","▶":"Cursor rechts","▲":"Nach oben oder vorherige Eingabe","▼":"Nach unten oder nächste Eingabe",equation:"Gleichheitszeichen eingeben",HIST:"Verlauf"};
 const keys=new Map();
 function makeKeys(id,items){
   for(const [key,label=key,shift="",alpha="",insert=key] of items){
@@ -75,81 +75,25 @@ function label(){
   byId("shift").setAttribute("aria-pressed",modifier==="shift");
   byId("alpha").setAttribute("aria-pressed",modifier==="alpha");
 }
-function bracketEnd(value,start){
-  let depth=0;
-  for(let i=start;i<value.length;i++){
-    if(value[i]==="(")depth++;
-    if(value[i]===")"&&--depth===0)return i;
-  }
-  return -1;
-}
-function fractionAt(value,start){
-  if(value[start]!=="(")return null;
-  const topEnd=bracketEnd(value,start);
-  if(topEnd<0||value.slice(topEnd+1,topEnd+3)!=="/(")return null;
-  const bottomEnd=bracketEnd(value,topEnd+2);
-  if(bottomEnd<0)return null;
-  return {top:[start+1,topEnd],bottom:[topEnd+3,bottomEnd],end:bottomEnd+1};
-}
 function drawEntry(){
-  const value=entry.value, a=entry.selectionStart, b=entry.selectionEnd;
-  let marker=null, hasFraction=false;
-  function part(parent,start,end){
-    for(let i=start;i<end;i++){
-      if(i===a&&a===b&&!marker){
-        marker=document.createElement("span");
-        marker.className="cursor";parent.append(marker);
-      }
-      const fraction=fractionAt(value,i);
-      if(fraction&&fraction.end<=end){
-        hasFraction=true;
-        const shell=document.createElement("span");
-        shell.className="entry-fraction";
-        for(const range of [fraction.top,fraction.bottom]){
-          const field=document.createElement("span");
-          part(field,...range);shell.append(field);
-        }
-        parent.append(shell);
-        i=fraction.end-1;
-        continue;
-      }
-      if(value[i]===square||(i>=a&&i<b)){
-        const cell=document.createElement("span");
-        cell.className=value[i]===square?"placeholder":"";
-        if(i>=a&&i<b){cell.classList.add("selection");marker??=cell;}
-        if(value[i]!==square)cell.textContent=value[i];
-        parent.append(cell);
-      }else parent.append(value[i]);
-    }
-    if(end===a&&a===b&&!marker){
-      marker=document.createElement("span");
-      marker.className="cursor";parent.append(marker);
-    }
-  }
-  entryLine.replaceChildren();
-  part(entryLine,0,value.length);
-  entryLine.classList.toggle("natural-fraction",hasFraction);
-  entryLine.setAttribute("aria-label",value?"Rechenausdruck "+value:"Leerer Rechenausdruck");
-  if(marker){
-    const bounds=entryLine.getBoundingClientRect();
-    const cursor=marker.getBoundingClientRect();
-    if(cursor.right>bounds.right-5)entryLine.scrollLeft+=cursor.right-bounds.right+8;
-    if(cursor.left<bounds.left)entryLine.scrollLeft+=cursor.left-bounds.left;
-    if(cursor.bottom>bounds.bottom-2)entryLine.scrollTop+=cursor.bottom-bounds.bottom+4;
-    if(cursor.top<bounds.top)entryLine.scrollTop+=cursor.top-bounds.top;
-  }
-  return hasFraction;
+  const marker=LolioNotation.render(entryLine,entry.value,[entry.selectionStart,entry.selectionEnd]);
+  if(!marker)return;
+  const bounds=entryLine.getBoundingClientRect();
+  const cursor=marker.getBoundingClientRect();
+  if(cursor.right>bounds.right-5)entryLine.scrollLeft+=cursor.right-bounds.right+8;
+  if(cursor.left<bounds.left)entryLine.scrollLeft+=cursor.left-bounds.left;
+  if(cursor.bottom>bounds.bottom-2)entryLine.scrollTop+=cursor.bottom-bounds.bottom+4;
+  if(cursor.top<bounds.top)entryLine.scrollTop+=cursor.top-bounds.top;
 }
-function update(){
-  const liveFraction=drawEntry();
-  screen.replaceChildren();
-  if(!liveFraction&&/[√^]|sqrt|integ|nthRoot|sigma|prod/.test(entry.value)&&!entry.value.includes(square)){
-    try{screen.append(Folio.mathMarkup(entry.value));}catch{ /* The line may be incomplete. */ }
-  }
-  label();
-}
+function update(){drawEntry();label();}
 function caret(a,b=a){
   entry.setSelectionRange(a,b);drawEntry();
+}
+function focusField(field,direction=1,offset=null){
+  const pos=entry.value.indexOf(square,field.start);
+  if(pos>=0&&pos<field.end)caret(pos,pos+1);
+  else if(offset!==null)caret(Math.min(field.end,field.start+offset));
+  else caret(direction>0?field.start:field.end);
 }
 function edit(raw,{continuation=false,wrap=false}={}){
   if(evaluated) {
@@ -162,6 +106,9 @@ function edit(raw,{continuation=false,wrap=false}={}){
   previousEntry=entry.value;
   const selected=entry.value.slice(start,end);
   let template=raw;
+  if(raw==="^(□)"&&(selected===square||start===0||/[+(×÷;^=−-]$/.test(entry.value.slice(0,start)))){
+    template="□"+raw;
+  }
   if(wrap&&selected&&selected!==square)template=template.replace(square,selected);
   if(wrap&&start===end&&raw==="(□)/(□)"&&start===entry.value.length&&/^[-−]?\d+(?:[,.]\d+)?$/.test(entry.value)){
     template=raw.replace(square,entry.value);
@@ -169,7 +116,8 @@ function edit(raw,{continuation=false,wrap=false}={}){
   }
   if(entry.value.length-(end-start)+template.length>entry.maxLength)return;
   entry.setRangeText(template,start,end,"end");
-  const hole=template.indexOf(square);
+  const priority=LolioNotation.templates(template)[0];
+  const hole=template.indexOf(square,template.startsWith(square)?0:priority?.fields[0]?.start??0);
   if(hole>=0)caret(start+hole,start+hole+1);else caret(start+template.length);
   update();
 }
@@ -200,12 +148,27 @@ function exactForm(source,value,exact){
   if(trig&&settings.angle==="DEG") return {sin:{30:"1/2",45:"√(2)/2",60:"√(3)/2"},cos:{30:"√(3)/2",45:"√(2)/2",60:"1/2"},tan:{30:"√(3)/3",45:"1",60:"√(3)"}}[trig[1]][trig[2]];
   return "";
 }
+function displayResult(target,text){
+  if(/× 10\^/.test(text))LolioNotation.render(target,text);
+  else target.textContent=text;
+}
+function displayModeValue(target,value){
+  if(Array.isArray(value)||math.isMatrix(value)){
+    target.replaceChildren(Folio.arrayMarkup(Array.isArray(value)?value:value.valueOf()));
+  }else displayResult(target,typeof value==="string"?value:numberText(value));
+}
+function displaySavedResult(target,text){
+  if(/\d\/\d|√/.test(text)){
+    try{target.replaceChildren(Folio.mathMarkup(text.replace(/(\d)√/g,"$1*√")));return;}catch{ /* Use the formatted value. */ }
+  }
+  displayResult(target,text);
+}
 function show(exact=true){
   if(last===null)return;
   if(exact&&lastExact){
     try{result.replaceChildren(Folio.mathMarkup(lastExact.replace(/(\d)√/g,"$1*√")));return;}catch{result.textContent=lastExact;return;}
   }
-  result.textContent=numberText(last);
+  displayResult(result,numberText(last));
 }
 function report(error){
   const message=error.message||"Mathematischer Fehler";
@@ -231,25 +194,21 @@ function run(forceDecimal=false,extra={}){
     save();
   } catch(error){report(error);evaluated=false;last=null;}
 }
+function templatesAt(templates,position){
+  return templates.slice().reverse().flatMap(node=>{
+    const index=node.fields.findIndex(field=>position>=field.start&&position<=field.end);
+    return index<0?[]:[{node,index}];
+  });
+}
 function vertical(direction){
-  const value=entry.value, cursor=entry.selectionStart;
-  let nearest=null;
-  for(let i=0;i<=cursor;i++){
-    const fraction=fractionAt(value,i);
-    if(!fraction)continue;
-    const from=direction<0?fraction.top:fraction.bottom;
-    const to=direction<0?fraction.bottom:fraction.top;
-    if(cursor>=from[0]&&cursor<=from[1])nearest={from,to};
+  const found=templatesAt(LolioNotation.templates(entry.value),entry.selectionStart);
+  if(!found.length){recall(-direction);return;}
+  for(const {node,index} of found){
+    const current=node.fields[index];
+    const targets=node.fields.filter(field=>(field.y-current.y)*direction>0);
+    targets.sort((a,b)=>Number(b.column===current.column)-Number(a.column===current.column)||(a.y-b.y)*direction);
+    if(targets.length){evaluated=false;focusField(targets[0],1,entry.selectionStart-current.start);return;}
   }
-  if(nearest){
-    const {from,to}=nearest;
-    const target=Math.min(to[0]+cursor-from[0],to[1]);
-    const hole=value.indexOf(square,to[0]);
-    if(hole>=to[0]&&hole<to[1])caret(hole,hole+1);else caret(target);
-    return;
-  }
-  const inside=Array.from(value,(_,i)=>fractionAt(value,i)).some(f=>f&&[f.top,f.bottom].some(([a,b])=>cursor>=a&&cursor<=b));
-  if(!inside)recall(direction);
 }
 function recall(direction){
   if(!history.length)return;
@@ -258,18 +217,38 @@ function recall(direction){
   loadEntry(historyIndex===-1?"":history[historyIndex].entry);
 }
 function move(direction){
+  evaluated=false;
   const a=entry.selectionStart,b=entry.selectionEnd;
-  const hole=direction>0?entry.value.indexOf(square,b):entry.value.lastIndexOf(square,a-1);
-  const between=direction>0?entry.value.slice(b,hole):entry.value.slice(hole+1,a);
-  if(hole>=0&&(a!==b||/^[();/^]*$/.test(between))){caret(hole,hole+1);return;}
-  caret(Math.min(entry.value.length,Math.max(0,a!==b?(direction>0?b:a):a+direction)));
+  const templates=LolioNotation.templates(entry.value);
+  for(const {node,index} of templatesAt(templates,a)){
+    const field=node.fields[index];
+    if(direction>0?b>=field.end:a<=field.start){
+      const sibling=node.fields[index+direction];
+      if(sibling){focusField(sibling,direction);return;}
+      const exit=direction>0?node.end:node.start;
+      if(exit!==a||a!==b){caret(exit);return;}
+    }
+  }
+  const neighboring=templates.find(node=>direction>0?node.start===b:node.end===a);
+  if(neighboring?.fields.length){
+    focusField(direction>0?neighboring.fields[0]:neighboring.fields.at(-1),direction);
+    return;
+  }
+  const next=Math.min(entry.value.length,Math.max(0,a!==b?(direction>0?b:a):a+direction));
+  if(entry.value[next]===square)caret(next,next+1);else caret(next);
 }
 function del(){
   if(evaluated)evaluated=false;
   const a=entry.selectionStart,b=entry.selectionEnd;
-  previousEntry=entry.value;
-  const start=a===b?Math.max(0,a-1):a;
-  entry.setRangeText("",start,b,"end");caret(start);update();
+  const value=entry.value;
+  if(value.slice(a,b)===square)return;
+  previousEntry=value;
+  const templates=LolioNotation.templates(value);
+  const template=a===b?templates.find(node=>node.end===a):null;
+  const start=template?.start??(a===b?Math.max(0,a-1):a);
+  const field=templatesAt(templates,start)[0]?.node.fields.find(range=>range.start===start&&range.end===b);
+  entry.setRangeText(field?square:"",start,b,"end");
+  caret(start,field?start+1:start);update();
 }
 function clear(){
   previousEntry=entry.value;loadEntry("");result.textContent="0";last=null;lastExact=null;historyIndex=-1;storeTarget=false;label();
@@ -302,7 +281,16 @@ function addField(parent,field,value){
     });
   }
   el.value=value??field.value??field.items[0];el.autocomplete="off";el.spellcheck=false;
-  label.append(el);parent.append(label);return el;
+  if(!field.items&&el.tagName==="INPUT"){
+    const wrapper=document.createElement("span");
+    wrapper.className="field-math";
+    const preview=document.createElement("span");
+    preview.className="field-math-text";preview.setAttribute("aria-hidden","true");
+    const render=()=>LolioNotation.render(preview,el.value);
+    el.addEventListener("input",render);
+    render();wrapper.append(el,preview);label.append(wrapper);
+  }else label.append(el);
+  parent.append(label);return el;
 }
 function editField(field,title){
   const previous=[...panels.children];
@@ -327,9 +315,8 @@ function editField(field,title){
     ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","√(","sin(","cos(","ln("]
   ];
   function paint(){
-    const caretNode=document.createElement("span");
-    caretNode.className="cursor";
-    readout.replaceChildren(value.slice(0,cursor),caretNode,value.slice(cursor));
+    const caretNode=LolioNotation.render(readout,value,[cursor,cursor]);
+    if(!caretNode)return;
     if(caretNode.offsetTop-readout.scrollTop>readout.clientHeight-20)readout.scrollTop=caretNode.offsetTop-readout.clientHeight+24;
     if(caretNode.offsetTop<readout.scrollTop)readout.scrollTop=caretNode.offsetTop;
   }
@@ -397,8 +384,8 @@ function openMode(){
     event.preventDefault();readout.hidden=false;
     try{
       const value=config.run(fields.map(f=>f.value),calculate,settings.angle);
-      readout.textContent=typeof value==="string"?value:numberText(value);
-      result.textContent=readout.textContent;
+      displayModeValue(readout,value);
+      displayModeValue(result,value);
       if(typeof value==="number"){answer=value;exactAnswer=null;save();}
     }catch(error){readout.textContent=error.message;}
   });
@@ -417,10 +404,14 @@ function historyPanel(){
   dialog("Rechenverlauf");
   if(!history.length){note("Sobald du etwas berechnest, erscheint es hier.");return;}
   for(const item of history){
-    const button=option("",()=>{panel.close();loadEntry(item.entry);result.textContent=item.result;});
+    const button=option("",()=>{panel.close();loadEntry(item.entry);displaySavedResult(result,item.result);});
     button.classList.add("history-item");
-    const solution=document.createElement("span");solution.className="history-result";solution.textContent="= "+item.result;
-    button.append(item.entry,solution);
+    const expression=document.createElement("span");
+    LolioNotation.render(expression,item.entry);
+    const solution=document.createElement("span");solution.className="history-result";
+    displaySavedResult(solution,item.result);
+    solution.prepend("= ");
+    button.append(expression,solution);
   }
 }
 function valuePanel(solveMode){
@@ -451,8 +442,8 @@ function openOptions(){
   if(modes[mode].fields){openMode();return;}
   picks("Funktionen",[
     ["Betrag","abs(□)"],["Logarithmus zur Basis 10","log10(□)"],["Logarithmus mit Basis","log(□;□)"],
-    ["Integral · Term; unten; oben","integ(□;□;□)"],["Ableitung · Term; Stelle","der(□;□)"],
-    ["Summe · Term; Start; Ende","sigma(□;□;□)"],["Produkt · Term; Start; Ende","prod(□;□;□)"],
+    ["Bestimmtes Integral","integ(□;□;□)"],["Ableitung an einer Stelle","der(□;□)"],
+    ["Summe mit Grenzen","sigma(□;□;□)"],["Produkt mit Grenzen","prod(□;□;□)"],
     ["Zufallszahl als Ganzzahl","randInt(□;□)"],
     ...["sinh","cosh","tanh","asinh","acosh","atanh"].map(name=>[name,name+"(□)"]),
     ...(mode==="2"?[["Imaginäre Einheit","i"],["Realteil","re(□)"],["Imaginärteil","im(□)"],["Konjugiert","conj(□)"],["Argument in Radiant","arg(□)"]]:[])
@@ -462,7 +453,7 @@ function openOptions(){
 function help(){
   dialog("Bedienhilfe");
   note("SHIFT aktiviert die goldene Zweitfunktion, ALPHA die rosafarbene. Mit ◀ und ▶ wechselst du zwischen Vorlagenfeldern. S⇔D schaltet verfügbare exakte Ergebnisse in Dezimalzahlen um.");
-  note("Beispiele · (1)/(2)+(1)/(3), sin(30), integ(x^2;0;3). Das Komma trennt Dezimalstellen. SHIFT + ) setzt ein Semikolon zwischen Funktionsargumenten.");
+  note("Für Brüche, Wurzeln, Potenzen, Integrale und Summen erscheinen Felder an ihrer mathematischen Position. Mit ▲ und ▼ wechselst du zwischen Zeilen oder Grenzen. Das Komma trennt Dezimalstellen.");
   note("SHIFT + MENÜ öffnet SETUP für DEG, RAD, GRA und das Ausgabeformat. Tippe in Spezialmodi auf ein Feld, um es mit dem Tastenfeld zu bearbeiten.");
   const a=document.createElement("a");a.href="https://www.casio.com/content/dam/casio/global/support/manuals/calculators/pdf/004-de/f/fx-87_991DEX_DE.pdf";a.target="_blank";a.rel="noopener";a.textContent="Bedienungsanleitung des fx‑991DEX";panels.append(a);
 }
@@ -494,7 +485,7 @@ function engineering(direction){
   const n=last;
   if(typeof n!=="number"||!n)return;
   const exponent=Math.floor(Math.log10(Math.abs(n))/3)*3+direction*3;
-  result.textContent=Folio.toText(n/10**exponent)+" × 10^"+exponent;
+  displayResult(result,Folio.toText(n/10**exponent)+" × 10^("+exponent+")");
 }
 function action(key){
   if(key==="ON"){
@@ -523,12 +514,12 @@ function action(key){
   if(key==="CALC"){if(pressed==="alpha")edit("=");else valuePanel(pressed==="shift");return;}
   if(key==="="){run(pressed==="shift");return;}
   if(key==="◀"||key==="▶"){move(key==="◀"?-1:1);return;}
-  if(key==="▲"||key==="▼"){vertical(key==="▲"?1:-1);return;}
+  if(key==="▲"||key==="▼"){vertical(key==="▲"?-1:1);return;}
   if(key==="DEL"){if(pressed==="shift"){const recent=entry.value;loadEntry(previousEntry);previousEntry=recent;}else del();return;}
   if(key==="S⇔D"&&pressed!=="alpha"){
     if(pressed==="shift"&&lastExact&&/^[-]?\d+\/\d+$/.test(lastExact)){
       const [a,b]=lastExact.split("/").map(BigInt),whole=a/b,remainder=a%b;
-      if(whole&&remainder){result.textContent=`${whole} ${remainder<0n?-remainder:remainder}/${b}`;return;}
+      if(whole&&remainder){result.replaceChildren(String(whole)+" ",Folio.mathMarkup(`${remainder<0n?-remainder:remainder}/${b}`));return;}
     }
     show(!result.querySelector("math"));return;
   }

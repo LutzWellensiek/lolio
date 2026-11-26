@@ -89,15 +89,15 @@ globalThis.Folio = (() => {
     scope.set("pol",(x,y)=>[Math.hypot(x,y),Math.atan2(y,x)/scale]);
     scope.set("rec",(r,a)=>[r*Math.cos(a*scale),r*Math.sin(a*scale)]);
 
-    const node=tree(source).transform(part => {
+    function compileCalculus(part) {
       if (part.isFunctionNode && ["der","integ","sigma","prod"].includes(part.name)) {
         const count=part.name==="der"?2:3;
         if (part.args.length!==count) throw Error("Fülle alle Felder der Vorlage aus.");
-        return new m.FunctionNode(part.fn,[new m.ConstantNode(part.args[0].compile()),...part.args.slice(1)]);
+        return new m.FunctionNode(part.fn,[new m.ConstantNode(part.args[0].transform(compileCalculus).compile()),...part.args.slice(1)]);
       }
       return part;
-    });
-    const result = node.compile().evaluate(scope);
+    }
+    const result = tree(source).transform(compileCalculus).compile().evaluate(scope);
     toText(result);
     return result;
   }
@@ -251,5 +251,21 @@ globalThis.Folio = (() => {
     return make("math",[render(tree(source))]);
   }
 
-  return {calculate,rational,toText,solve,polynomial,inequality,mathMarkup};
+  function arrayMarkup(value) {
+    const make=(name,...children)=>{
+      const el=document.createElementNS("http://www.w3.org/1998/Math/MathML",name);
+      el.append(...children);
+      return el;
+    };
+    const rows=Array.isArray(value[0])?value:[value];
+    const cells=rows.map(row=>make("mtr",...row.map(item=>{
+      const output=make("mtd");
+      const formatted=toText(item);
+      output.append(make("mtext",formatted));
+      return output;
+    })));
+    return make("math",make("mrow",make("mo","("),make("mtable",...cells),make("mo",")")));
+  }
+
+  return {calculate,rational,toText,solve,polynomial,inequality,mathMarkup,arrayMarkup};
 })();
